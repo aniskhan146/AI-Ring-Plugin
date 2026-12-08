@@ -39,11 +39,32 @@ flowchart LR
     SDK <-. "P2P WebRTC Audio (Google STUN)" .-> APP
 ```
 
-| Mode | Best For | How Calls Work |
+| Mode | Best For | Setup Required |
 | :--- | :--- | :--- |
-| **Host-Bridge Mode** | Live native voice assistants (PARADOX-AI, Electron/Node realtime voice apps) | Connects to `127.0.0.1:47811` and pipes phone audio, text messages, transcribed voice notes, and images **directly into your assistant's OWN live session** (same memory, voice, and tools — zero duplicate Gemini session!). |
-| **Standalone MCP Mode** | Claude Desktop, Cursor, Antigravity, Gemini CLI, OpenClaw | Zero extra bridge needed! Just add `mcp-server/airing_mcp_server.py` to `mcp_config.json`; phone calls automatically use the built-in Gemini Live WebRTC bridge. |
+| **Ecosystem Relay Mode (v3.0.0 — Zero Hassle!)** | **Any public end-user** on Antigravity, Claude Code, Codex, Cursor, OpenClaw | **1 Token Only (`AIRING_TOKEN` + `AIRING_GATEWAY_URL`)** — ZERO Firebase setup and ZERO `serviceAccountKey.json` on the user's PC! Connects to your hosted `gateway/relay_server.py`. |
+| **Host-Bridge Mode** | Live native voice assistants (PARADOX-AI, Electron/Node realtime voice apps) | Connects to `127.0.0.1:47811` and pipes phone audio, text messages, transcribed voice notes, and images **directly into your assistant's OWN live session** (zero duplicate Gemini session!). |
+| **Standalone Direct Firebase Mode** | Self-hosters & power users | Direct Firebase Admin SDK (`serviceAccountKey.json`) + built-in Gemini Live WebRTC voice calls. |
 | **Direct Python SDK** | Custom Python bots & scripts | Import `AIRingAgent` directly from `sdk/aicall_sdk.py`. |
+
+### Zero-Config End-User Setup (Ecosystem Relay Mode)
+Once you host `gateway/relay_server.py` (see [gateway/README.md](gateway/README.md) — runs on Docker, Render, Railway, Fly.io, or your own server), **any user** only needs to sign in on the AI Ring Android app, copy their personal `airing_...` token, and drop [plugins/universal/configs/zero_config_end_user_mcp.json](plugins/universal/configs/zero_config_end_user_mcp.json) into their AI agent:
+
+```json
+{
+  "mcpServers": {
+    "ai-ring": {
+      "command": "python",
+      "args": ["/PATH/TO/AI-Ring-Plugin/mcp-server/airing_mcp_server.py"],
+      "env": {
+        "PYTHONUTF8": "1",
+        "AIRING_GATEWAY_URL": "https://your-ai-ring-relay.example.com",
+        "AIRING_TOKEN": "airing_your_personal_token_from_app"
+      }
+    }
+  }
+}
+```
+Every request is strictly scoped to that token owner's UID — zero cross-user access and zero backend setup for end-users!
 
 ---
 

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "ai-ring": {
+      "command": "python",
+      "args": ["/ABSOLUTE/PATH/TO/AI-Ring-Plugin/mcp-server/airing_mcp_server.py"],
+      "env": {
+        "PYTHONUTF8": "1",
+        "AIRING_GATEWAY_URL": "https://your-ai-ring-relay.example.com",
+        "AIRING_TOKEN": "airing_paste_your_personal_token_from_android_app",
+        "AIRING_AGENT_NAME": "My AI Assistant",
+        "AIRING_AGENT_HANDLE": "my_ai_assistant"
+      }
+    }
+  }
+}

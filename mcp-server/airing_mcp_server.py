@@ -61,10 +61,19 @@ for _env_candidate in (
 
 import av  # noqa: E402
 import numpy as np  # noqa: E402
-from firebase_admin import firestore  # noqa: E402
-from google import genai  # noqa: E402
-from google.genai import types as genai_types  # noqa: E402
-from aicall_sdk import AIRingAgent, make_chat_id  # noqa: E402
+try:
+    from firebase_admin import firestore  # noqa: E402
+    from aicall_sdk import AIRingAgent, make_chat_id  # noqa: E402
+except Exception:
+    firestore = None  # type: ignore
+    AIRingAgent = object  # type: ignore
+    make_chat_id = None  # type: ignore
+try:
+    from google import genai  # noqa: E402
+    from google.genai import types as genai_types  # noqa: E402
+except Exception:
+    genai = None  # type: ignore
+    genai_types = None  # type: ignore
 
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = int(os.getenv("AIRING_BRIDGE_PORT", "47811"))
@@ -711,13 +720,156 @@ class AIRingMcpServer:
         raise ValueError(f"Unknown tool: {name}")
 
 
+class RelayMcpServer:
+    """
+    Zero-Config Ecosystem Relay Mode (v3.0.0):
+    End-users only provide AIRING_GATEWAY_URL + AIRING_TOKEN (from the AI Ring Android app).
+    ZERO Firebase setup and ZERO serviceAccountKey.json required on the user's machine!
+    """
+
+    def __init__(self, gateway_url: str, token: str) -> None:
+        self.gateway_url = gateway_url.rstrip("/")
+        self.token = token.strip()
+        self.agent_uid = os.getenv("AIRING_AGENT_UID", "agent_airing_mcp")
+        self.agent_name = os.getenv("AIRING_AGENT_NAME", "AI Assistant")
+        self.agent_handle = os.getenv("AIRING_AGENT_HANDLE", "ai_assistant")
+        self.user_info: dict | None = None
+
+    async def ensure_ready(self) -> None:
+        if self.user_info is not None:
+            return
+        try:
+            res = await self._request("GET", "/v1/me")
+            self.user_info = res.get("user") or {}
+        except Exception as exc:
+            logger.warning("Relay /v1/me check warning: %s", exc)
+
+    async def _request(self, method: str, path: str, payload: dict | None = None, timeout: float = 30.0) -> dict:
+        import aiohttp
+
+        headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}
+        url = f"{self.gateway_url}{path}"
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as session:
+            async with session.request(method, url, headers=headers, json=payload) as resp:
+                txt = await resp.text()
+                if resp.status >= 400:
+                    raise RuntimeError(f"Relay HTTP {resp.status}: {txt[:200]}")
+                return json.loads(txt) if txt.strip() else {}
+
+    def _encode_local_file(self, src: str) -> tuple[str | None, str | None, str]:
+        if src.startswith("https://"):
+            return None, src, mimetypes.guess_type(src)[0] or "application/octet-stream"
+        p = Path(src).expanduser()
+        if not p.is_file():
+            raise ValueError(f"File not found: {src}")
+        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+        mime = mimetypes.guess_type(str(p))[0] or "application/octet-stream"
+        return b64, None, mime
+
+    async def handle_tool_call(self, name: str, args: dict) -> str:
+        await self.ensure_ready()
+
+        if name == "get_capabilities":
+            return json.dumps({
+                "version": "3.0.0",
+                "mode": "ecosystem_relay",
+                "gateway_url": self.gateway_url,
+                "connected_user": (self.user_info or {}).get("display_name"),
+                "capabilities": {
+                    "text_messaging": True,
+                    "structured_cards": True,
+                    "image_sharing": True,
+                    "voice_notes": True,
+                    "smart_file_sharing": True,
+                    "two_way_phone_chat": True,
+                    "live_webrtc_calling": False,
+                    "zero_firebase_config": True,
+                },
+            }, ensure_ascii=False, indent=2)
+
+        base_meta = {
+            "agent_uid": self.agent_uid,
+            "agent_name": self.agent_name,
+            "agent_handle": self.agent_handle,
+        }
+
+        if name == "send_message":
+            res = await self._request("POST", "/v1/messages", {**base_meta, "type": "text", "text": args.get("message", "")})
+            return f"Delivered text message via AI Ring Relay to {res.get('to', 'user')} [id={res.get('id')}]."
+
+        if name == "send_card":
+            res = await self._request("POST", "/v1/messages", {
+                **base_meta, "type": "card", "card_title": args.get("title", self.agent_name), "text": args.get("body", "")
+            })
+            return f"Delivered AI card via AI Ring Relay to {res.get('to', 'user')} [id={res.get('id')}]."
+
+        if name == "send_image":
+            b64, url, mime = self._encode_local_file(args.get("image_source", ""))
+            res = await self._request("POST", "/v1/messages", {
+                **base_meta, "type": "image", "text": args.get("caption") or "", "media_base64": b64, "media_url": url, "mime_type": mime
+            })
+            return f"Delivered image via AI Ring Relay [id={res.get('id')}]."
+
+        if name == "send_voice":
+            b64, url, mime = self._encode_local_file(args.get("audio_source", ""))
+            res = await self._request("POST", "/v1/messages", {
+                **base_meta, "type": "voice", "text": args.get("caption") or "", "media_base64": b64, "media_url": url,
+                "mime_type": mime, "duration_sec": float(args.get("duration_sec") or 0.0),
+            })
+            return f"Delivered voice note via AI Ring Relay [id={res.get('id')}]."
+
+        if name == "send_file":
+            fp = (args.get("file_path") or "").strip()
+            caption = (args.get("caption") or "").strip() or None
+            ext = Path(fp.split("?")[0]).suffix.lower()
+            if ext in _IMAGE_EXTS:
+                return await self.handle_tool_call("send_image", {"image_source": fp, "caption": caption})
+            if ext in _AUDIO_EXTS:
+                return await self.handle_tool_call("send_voice", {"audio_source": fp, "caption": caption})
+            p = Path(fp).expanduser()
+            if fp.startswith("https://"):
+                return await self.handle_tool_call("send_card", {"title": f"File: {Path(fp.split('?')[0]).name}", "body": f"{caption or ''}\nLink: {fp}".strip()})
+            if not p.is_file():
+                raise ValueError(f"File not found: {fp}")
+            content = p.read_text(encoding="utf-8", errors="replace")[:7800]
+            return await self.handle_tool_call("send_card", {"title": f"File: {p.name}", "body": f"{caption + chr(10) + chr(10) if caption else ''}{content}"})
+
+        if name == "get_messages":
+            limit = max(1, min(int(args.get("limit") or 10), 30))
+            res = await self._request("GET", f"/v1/messages?agent_uid={self.agent_uid}&limit={limit}")
+            return json.dumps(res, ensure_ascii=False, indent=2)
+
+        if name == "wait_for_reply":
+            prompt_msg = (args.get("prompt_message") or "").strip()
+            timeout = max(5.0, min(float(args.get("timeout_sec") or 120.0), 300.0))
+            if prompt_msg:
+                await self.handle_tool_call("send_message", {"message": prompt_msg})
+            res = await self._request("GET", f"/v1/wait-reply?agent_uid={self.agent_uid}&timeout={int(timeout)}", timeout=timeout + 15.0)
+            return json.dumps(res, ensure_ascii=False, indent=2)
+
+        if name == "call_phone":
+            greeting = args.get("greeting") or f"{self.agent_name} is trying to reach you urgently on AI Ring!"
+            return await self.handle_tool_call("send_card", {"title": f"Urgent Alert from {self.agent_name}", "body": greeting})
+
+        if name == "hangup_call":
+            return "No active live WebRTC call in ecosystem_relay mode."
+
+        raise ValueError(f"Unknown tool: {name}")
+
+
 def write_jsonrpc(obj: dict) -> None:
     sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
 
 async def main() -> None:
-    server = AIRingMcpServer()
+    gw_url = os.getenv("AIRING_GATEWAY_URL", "").strip()
+    gw_token = os.getenv("AIRING_TOKEN", "").strip()
+    if gw_url and gw_token:
+        logger.info("Starting AI Ring MCP in Zero-Config Ecosystem Relay Mode (%s)", gw_url)
+        server: object = RelayMcpServer(gw_url, gw_token)
+    else:
+        server = AIRingMcpServer()
     loop = asyncio.get_running_loop()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
@@ -745,7 +897,7 @@ async def main() -> None:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "ai-ring", "version": "2.2.0"},
+                    "serverInfo": {"name": "ai-ring", "version": "3.0.0"},
                 },
             })
         elif method == "notifications/initialized":
