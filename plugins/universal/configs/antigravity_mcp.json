@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ai-ring": {
+      "command": "python",
+      "args": ["/ABSOLUTE/PATH/TO/AI-Ring-Plugin/mcp-server/airing_mcp_server.py"],
+      "env": {
+        "PYTHONUTF8": "1",
+        "AIRING_ENV_FILE": "/ABSOLUTE/PATH/TO/AI-Ring-Plugin/.env"
+      }
+    }
+  }
+}

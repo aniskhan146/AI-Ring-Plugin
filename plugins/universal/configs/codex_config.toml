@@ -1,0 +1,8 @@
+# Add this section to ~/.codex/config.toml (OpenAI Codex CLI)
+[mcp_servers.ai_ring]
+command = "python"
+args = ["/ABSOLUTE/PATH/TO/AI-Ring-Plugin/mcp-server/airing_mcp_server.py"]
+
+[mcp_servers.ai_ring.env]
+PYTHONUTF8 = "1"
+AIRING_ENV_FILE = "/ABSOLUTE/PATH/TO/AI-Ring-Plugin/.env"

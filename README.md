@@ -102,16 +102,24 @@ node examples/03_mcp_client_smoke_test.js --send-test-message
 
 ---
 
-## All 6 MCP Tools
+## All 10 Capability-Aware MCP Tools (v2.2.0)
+
+AI Ring automatically adapts to whether your agent is a **live voice assistant** or a **text/coding MCP agent** (**Antigravity, Claude Code, Codex, Cursor, Gemini CLI**):
 
 | Tool Name | Parameters | Description |
 | :--- | :--- | :--- |
+| `get_capabilities` | *(none)* | Reports active mode (`host_bridge` vs `standalone_mcp`), live-call availability, and unread phone messages. |
 | `send_message` | `message`, `target?` | Send a real-time UTF-8 text message (full Bengali/Banglish/Unicode support). |
-| `send_card` | `title`, `body`, `target?` | Send a structured AI Output Card for summaries, code, or reports. |
+| `send_card` | `title`, `body`, `target?` | Send a structured AI Output Card for summaries, diffs, code, or reports. |
 | `send_image` | `image_source`, `caption?`, `target?` | Send a local image path (auto base64 inline for Spark plan) or `https://` URL. |
 | `send_voice` | `audio_source`, `duration_sec?`, `caption?`, `target?` | Send a playable voice note (`.wav`/`.m4a`/`.mp3`/`.ogg` or `https://` URL). |
-| `call_phone` | `greeting?`, `target?` | Ring the user's phone for a live two-way P2P WebRTC voice call. |
+| `send_file` | `file_path`, `caption?`, `target?` | **Smart File Sharing:** routes images → `send_image`, audio → `send_voice`, code/markdown/JSON/logs → formatted AI Card. |
+| `get_messages` | `limit?`, `unread_only?`, `target?` | Read recent/unread phone messages (includes transcribed voice notes + local `saved_path` for received photos!). |
+| `wait_for_reply` | `prompt_message?`, `timeout_sec?`, `target?` | **2-Way Phone Chat for Coding Agents:** sends an optional prompt to your phone and waits in real time for your reply (text, voice note, or photo). |
+| `call_phone` | `greeting?`, `target?` | Ring the user's phone for a live P2P WebRTC call (gracefully falls back to an urgent AI Card if the agent has no voice engine/key). |
 | `hangup_call` | `delay_sec?` | Hang up **only** the active phone call without stopping the host agent session. |
+
+Ready-to-drop configs for **Antigravity, Claude Code, OpenAI Codex (`config.toml`), and Cursor** are included in `plugins/universal/configs/` and [docs/CONNECT_ANY_AGENT.md](docs/CONNECT_ANY_AGENT.md).
 
 ---
 
