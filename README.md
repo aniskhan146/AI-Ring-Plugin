@@ -47,7 +47,7 @@ flowchart LR
 | **Direct Python SDK** | Custom Python bots & scripts | Import `AIRingAgent` directly from `sdk/aicall_sdk.py`. |
 
 ### Zero-Config End-User Setup (Ecosystem Relay Mode)
-Once you host `gateway/relay_server.py` (see [gateway/README.md](gateway/README.md) — runs on Docker, Render, Railway, Fly.io, or your own server), **any user** only needs to sign in on the AI Ring Android app, copy their personal `airing_...` token, and drop [plugins/universal/configs/zero_config_end_user_mcp.json](plugins/universal/configs/zero_config_end_user_mcp.json) into their AI agent:
+Any user only needs to sign in on the **AI Ring Android App**, copy their personal `airing_...` token, and drop [plugins/universal/configs/zero_config_end_user_mcp.json](plugins/universal/configs/zero_config_end_user_mcp.json) into their AI agent:
 
 ```json
 {
@@ -87,15 +87,11 @@ AI-Ring-Plugin/
 │   ├── 01_standalone_python_agent.py    # Runnable Python agent example
 │   ├── 02_node_live_assistant_bridge.js # Minimal Node.js/Electron live voice bridge template
 │   └── 03_mcp_client_smoke_test.js      # 1-command self-test to verify any installation
-├── firebase/
-│   ├── firestore.rules                  # Production Spark-plan security rules
-│   ├── firestore.indexes.json           # Composite indexes
-│   ├── firebase.json
-│   └── .firebaserc.example
 └── docs/
-    ├── FIREBASE_SETUP.md                # 2-minute free Firebase Spark setup
     └── CONNECT_ANY_AGENT.md             # Agent-by-agent integration recipes
 ```
+
+> **Note:** Core backend server & Firebase infrastructure live separately in the private `AI-Ring-Server` repository. This repository contains **only** the clean, public AI Agent Plugin.
 
 ---
 
@@ -109,10 +105,9 @@ cd AI-Ring-Plugin
 # ./install.sh         # macOS / Linux
 ```
 
-### Step 2: Add Your Free Firebase Spark Key
-1. Follow [docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md) to deploy `firebase/firestore.rules` + `firebase/firestore.indexes.json` on a free Firebase Spark project.
-2. Place your downloaded `serviceAccountKey.json` in the `AI-Ring-Plugin/` folder (strictly gitignored — never committed!).
-3. Verify `.env` has your `AIRING_TARGET_HANDLE=@your_handle` and `GEMINI_API_KEY`.
+### Step 2: Configure Your Token (Zero-Config) or Self-Hosted Key
+- **Ecosystem End-Users (Recommended):** Copy your personal `airing_...` token from the AI Ring Android app into `AIRING_TOKEN` and set `AIRING_GATEWAY_URL`.
+- **Self-Hosters:** Place your `serviceAccountKey.json` locally and set `AIRING_TARGET_HANDLE` + `GEMINI_API_KEY` in `.env` (strictly gitignored).
 
 ### Step 3: Run the 1-Command Self-Test
 ```bash
