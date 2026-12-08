@@ -1,0 +1,14 @@
+{
+  "name": "ai-ring",
+  "version": "2.1.0",
+  "description": "100% Free P2P WebRTC live voice calling & real-time multimodal messaging (text, cards, images, voice notes) between ANY AI Agent and the AI Ring Android app.",
+  "author": "Anis Khan",
+  "license": "MIT",
+  "mcpServers": {
+    "ai-ring": {
+      "command": "python",
+      "args": ["../../mcp-server/airing_mcp_server.py"]
+    }
+  },
+  "skills": ["./SKILL.md"]
+}

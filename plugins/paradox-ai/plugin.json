@@ -1,0 +1,14 @@
+{
+  "name": "ai-ring",
+  "version": "2.1.0",
+  "description": "PARADOX-AI native host-bridge plugin for AI Ring (shares PARADOX's own live voice session, real-time phone messaging, voice notes, images, and call hangup).",
+  "entry": "bridge.js",
+  "tools": [
+    "airing_send_message",
+    "airing_send_card",
+    "airing_send_image",
+    "airing_send_voice",
+    "airing_call_phone",
+    "airing_hangup_call"
+  ]
+}
